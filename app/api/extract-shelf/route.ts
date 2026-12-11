@@ -13,7 +13,6 @@ export async function POST(request: NextRequest) {
 
     const formData = await request.formData();
 
-    // Verify friend passcode if configured on the server
     const requiredPasscode = process.env.FRIEND_PASSCODE?.trim();
     if (requiredPasscode) {
       const providedPasscode = String(formData.get('passcode') ?? '').trim();
