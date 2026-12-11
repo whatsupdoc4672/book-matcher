@@ -62,6 +62,7 @@ type ActiveTab = 'tbr' | 'rated';
 type TbrFilter = 'all' | 'disappointments';
 
 const STORAGE_KEY = 'book_matcher_reader_profiles_v1';
+const PASSCODE_STORAGE_KEY = 'book_matcher_friend_passcode_v1';
 
 const normalizeTitle = (raw: string) =>
   raw
@@ -93,6 +94,7 @@ export default function GoodreadsUploader() {
 
   // Friend / Reader extraction state
   const [friendName, setFriendName] = useState<string>('');
+  const [passcode, setPasscode] = useState<string>('');
   const [screenshotFileName, setScreenshotFileName] = useState<string>('');
   const [extractingImage, setExtractingImage] = useState<boolean>(false);
   const [imageError, setImageError] = useState<string>('');
@@ -100,7 +102,7 @@ export default function GoodreadsUploader() {
   const [friendProfiles, setFriendProfiles] = useState<FriendProfile[]>([]);
   const [storageReady, setStorageReady] = useState<boolean>(false);
 
-  // Load saved reader profiles from localStorage on mount
+  // Load saved reader profiles and passcode from localStorage on mount
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -109,6 +111,10 @@ export default function GoodreadsUploader() {
         if (Array.isArray(parsed)) {
           setFriendProfiles(parsed);
         }
+      }
+      const savedCode = window.localStorage.getItem(PASSCODE_STORAGE_KEY);
+      if (savedCode) {
+        setPasscode(savedCode);
       }
     } catch {
       // Ignore malformed storage entries
@@ -126,6 +132,16 @@ export default function GoodreadsUploader() {
       // Ignore storage quota errors
     }
   }, [friendProfiles, storageReady]);
+
+  // Save passcode to localStorage whenever it changes
+  useEffect(() => {
+    if (!storageReady) return;
+    try {
+      window.localStorage.setItem(PASSCODE_STORAGE_KEY, passcode);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [passcode, storageReady]);
 
   const cleanIsbn = (raw?: string) => {
     if (!raw) return '';
@@ -268,6 +284,7 @@ export default function GoodreadsUploader() {
     try {
       const formData = new FormData();
       formData.append('image', file);
+      formData.append('passcode', passcode);
 
       const res = await fetch('/api/extract-shelf', {
         method: 'POST',
@@ -776,7 +793,7 @@ export default function GoodreadsUploader() {
                 Enter a reader&apos;s name and upload either a Goodreads shelf screenshot (PNG/JPG) or a Goodreads export CSV. Saved readers stay stored in this browser.
               </p>
 
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <input
                   type="text"
                   value={friendName}
@@ -784,6 +801,16 @@ export default function GoodreadsUploader() {
                   placeholder="Reader's name (e.g., Pam)"
                   className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-600 focus:outline-none"
                 />
+                <input
+                  type="password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Friend passcode (for screenshots)"
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:border-amber-600">
                   <span>
                     {extractingImage
